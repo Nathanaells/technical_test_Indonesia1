@@ -2,6 +2,16 @@
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface, Sequelize) {
+    await queryInterface.sequelize.query(`
+      CREATE TYPE "enum_applications_gender"
+      AS ENUM ('LAKI_LAKI', 'PEREMPUAN');
+    `);
+
+    await queryInterface.sequelize.query(`
+      CREATE TYPE "enum_applications_risk_status"
+      AS ENUM ('LOW', 'MEDIUM', 'HIGH');
+    `);
+
     await queryInterface.createTable("applications", {
       id: {
         allowNull: false,
@@ -11,7 +21,8 @@ module.exports = {
       },
       application_no: {
         allowNull: true,
-        type: Sequelize.INTEGER,
+        type: Sequelize.STRING,
+        unique: true,
       },
       name: {
         allowNull: false,
@@ -23,11 +34,11 @@ module.exports = {
       },
       birth_date: {
         allowNull: false,
-        type: Sequelize.STRING,
+        type: Sequelize.DATE,
       },
       gender: {
         allowNull: false,
-        type: Sequelize.STRING,
+        type: "enum_applications_gender",
       },
       address: {
         allowNull: false,
@@ -35,7 +46,7 @@ module.exports = {
       },
       post_code: {
         allowNull: false,
-        type: Sequelize.INTEGER,
+        type: Sequelize.STRING,
       },
       total_score: {
         allowNull: true,
@@ -43,7 +54,7 @@ module.exports = {
       },
       risk_status: {
         allowNull: true,
-        type: Sequelize.STRING,
+        type: "enum_applications_risk_status",
       },
       createdAt: {
         allowNull: false,
@@ -57,5 +68,11 @@ module.exports = {
   },
   async down(queryInterface, Sequelize) {
     await queryInterface.dropTable("applications");
+    await queryInterface.sequelize.query(`
+      DROP TYPE "enum_applications_gender";
+    `);
+    await queryInterface.sequelize.query(`
+      DROP TYPE "enum_applications_risk_status";
+    `);
   },
 };

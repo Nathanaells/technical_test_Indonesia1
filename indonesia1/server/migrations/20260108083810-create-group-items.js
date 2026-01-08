@@ -23,7 +23,7 @@ module.exports = {
         allowNull: false,
         type: Sequelize.STRING,
       },
-      weigth: {
+      weight: {
         allowNull: false,
         type: Sequelize.INTEGER,
       },
