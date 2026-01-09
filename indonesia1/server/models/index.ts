@@ -13,9 +13,6 @@ interface DB {
 }
 
 const db: DB = {} as DB;
-
-// Database configuration for Next.js
-// Use environment variables or hardcode for development
 const env = process.env.NODE_ENV || "development";
 
 const config = {
@@ -25,7 +22,7 @@ const config = {
     database: process.env.DB_NAME || "credit_score_db",
     host: process.env.DB_HOST || "127.0.0.1",
     dialect: "postgres" as const,
-    logging: false, // Disable SQL logging in development
+    logging: false,
   },
   production: {
     username: process.env.DB_USERNAME,
@@ -42,7 +39,6 @@ const currentConfig = config[env as keyof typeof config] || config.development;
 let sequelize: Sequelize;
 
 if (process.env.DATABASE_URL) {
-  // Use DATABASE_URL if available (for production/Vercel/Railway)
   sequelize = new Sequelize(process.env.DATABASE_URL, {
     dialect: "postgres",
     logging: false,
@@ -56,7 +52,6 @@ if (process.env.DATABASE_URL) {
   );
 }
 
-// Import semua model TypeScript
 import Applications from "./applications";
 import Groups from "./groups";
 import GroupItems from "./group_items";

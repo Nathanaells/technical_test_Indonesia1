@@ -24,6 +24,7 @@ class Admin
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 
+  //if Needed
   static associate(models: any) {
 
   }

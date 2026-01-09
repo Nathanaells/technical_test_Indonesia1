@@ -13,3 +13,8 @@ export interface IJWTPayload {
   username: string;
   userId: number;
 }
+
+export interface ILoginBody {
+  username: string;
+  password: string;
+}

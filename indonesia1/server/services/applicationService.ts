@@ -84,7 +84,6 @@ class ApplicationService {
         payload.option_ids
       );
 
-      // 3. Create application (application_no akan di-generate oleh afterCreate hook)
       const application = await Applications.create(
         {
           name: payload.name,
@@ -99,7 +98,6 @@ class ApplicationService {
         { transaction }
       );
 
-      // 4. Create application_options (junction table entries)
       const applicationOptionsData = payload.option_ids.map((option_id) => ({
         application_id: application.id,
         option_id: option_id,
@@ -109,16 +107,13 @@ class ApplicationService {
         transaction,
       });
 
-      // 5. Update application_no BEFORE commit (inside transaction)
       application.application_no = `APP-${application.id
         .toString()
         .padStart(6, "0")}`;
       await application.save({ transaction });
 
-      // 6. Commit transaction
       await transaction.commit();
 
-      // 7. Fetch the complete application with relations
       const result = await Applications.findByPk(application.id, {
         include: [
           {
@@ -148,7 +143,6 @@ class ApplicationService {
 
       return result;
     } catch (error) {
-      // Rollback transaction jika ada error
       await transaction.rollback();
       throw error;
     }
@@ -166,7 +160,6 @@ class ApplicationService {
         throw new Error("Application not found");
       }
 
-      // 2. Update application data if provided
       const updateData: any = {};
       if (payload.name) updateData.name = payload.name;
       if (payload.birth_place) updateData.birth_place = payload.birth_place;
@@ -201,13 +194,9 @@ class ApplicationService {
         });
       }
 
-      // 4. Update application
       await application.update(updateData, { transaction });
-
-      // 5. Commit transaction
       await transaction.commit();
 
-      // 6. Fetch updated application with relations
       const result = await Applications.findByPk(applicationId, {
         include: [
           {
@@ -237,15 +226,11 @@ class ApplicationService {
 
       return result;
     } catch (error) {
-      // Rollback transaction jika ada error
       await transaction.rollback();
       throw error;
     }
   }
 
-  /**
-   * Get application by ID with all relations
-   */
   static async getApplicationById(applicationId: number): Promise<any> {
     const application = await Applications.findByPk(applicationId, {
       include: [
@@ -281,9 +266,6 @@ class ApplicationService {
     return application;
   }
 
-  /**
-   * Get all applications with pagination
-   */
   static async getAllApplications(
     page: number = 1,
     limit: number = 10
@@ -319,9 +301,6 @@ class ApplicationService {
     };
   }
 
-  /**
-   * Delete application (akan cascade delete application_options juga)
-   */
   static async deleteApplication(applicationId: number): Promise<void> {
     const transaction: Transaction = await db.sequelize.transaction();
 
