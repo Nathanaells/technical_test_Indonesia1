@@ -1,7 +1,6 @@
 import { Model, DataTypes, Sequelize, Optional, Association } from "sequelize";
 import { Gender, RiskStatus } from "../types/type";
 
-// Interface untuk attributes
 export interface ApplicationAttributes {
   id: number;
   application_no: string | null;
@@ -17,7 +16,6 @@ export interface ApplicationAttributes {
   updatedAt?: Date;
 }
 
-// Interface untuk creation (id adalah auto increment)
 export interface ApplicationCreationAttributes
   extends Optional<
     ApplicationAttributes,
@@ -28,29 +26,27 @@ class Applications
   extends Model<ApplicationAttributes, ApplicationCreationAttributes>
   implements ApplicationAttributes
 {
-  public id!: number;
-  public application_no!: string | null;
-  public name!: string;
-  public birth_place!: string;
-  public birth_date!: Date;
-  public gender!: Gender;
-  public address!: string;
-  public post_code!: string;
-  public total_score!: number | null;
-  public risk_status!: RiskStatus | null;
+  declare id: number;
+  declare application_no: string | null;
+  declare name: string;
+  declare birth_place: string;
+  declare birth_date: Date;
+  declare gender: Gender;
+  declare address: string;
+  declare post_code: string;
+  declare total_score: number | null;
+  declare risk_status: RiskStatus | null;
 
-  public readonly createdAt!: Date;
-  public readonly updatedAt!: Date;
+  declare readonly createdAt: Date;
+  declare readonly updatedAt: Date;
 
-  // Associations
-  public readonly applicationOptions?: any[];
+  declare readonly applicationOptions?: any[];
 
   public static associations: {
     applicationOptions: Association<Applications, any>;
   };
 
   static associate(models: any) {
-    // Applications has many ApplicationOptions
     Applications.hasMany(models.ApplicationOptions, {
       foreignKey: "application_id",
       as: "applicationOptions",
@@ -176,13 +172,16 @@ class Applications
       }
     );
 
-    // Hook untuk generate application_no setelah create
-    Applications.afterCreate(async (application: Applications) => {
-      application.application_no = `APP-${application.id
-        .toString()
-        .padStart(6, "0")}`;
-      await application.save();
-    });
+    Applications.afterCreate(
+      async (application: Applications, options: any) => {
+        if (!application.application_no) {
+          application.application_no = `APP-${application.id
+            .toString()
+            .padStart(6, "0")}`;
+          await application.save({ transaction: options.transaction });
+        }
+      }
+    );
 
     return Applications;
   }

@@ -17,7 +17,39 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          message: "All fields are required",
+          message:
+            "All fields are required (name, birth_place, birth_date, gender, address, post_code)",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!body.option_ids || !Array.isArray(body.option_ids)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "option_ids must be an array of option IDs",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (body.option_ids.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "At least one option must be selected",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Validate gender enum
+    if (!Object.values(Gender).includes(body.gender)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Gender must be one of: ${Object.values(Gender).join(", ")}`,
         },
         { status: 400 }
       );
@@ -29,7 +61,7 @@ export async function POST(req: NextRequest) {
       birth_date: new Date(body.birth_date),
       gender: body.gender as Gender,
       address: body.address,
-      post_code: body.post_code,
+      post_code: String(body.post_code), // Ensure string
       option_ids: body.option_ids,
     });
 

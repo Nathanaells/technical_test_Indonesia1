@@ -18,15 +18,15 @@ class ApplicationOptions
   >
   implements ApplicationOptionAttributes
 {
-  public id!: number;
-  public application_id!: number;
-  public option_id!: number;
+  declare id: number;
+  declare application_id: number;
+  declare option_id: number;
 
-  public readonly createdAt!: Date;
-  public readonly updatedAt!: Date;
+  declare readonly createdAt: Date;
+  declare readonly updatedAt: Date;
 
-  public readonly application?: any;
-  public readonly option?: any;
+  declare readonly application?: any;
+  declare readonly option?: any;
 
   public static associations: {
     application: Association<ApplicationOptions, any>;
@@ -41,7 +41,6 @@ class ApplicationOptions
       onUpdate: "CASCADE",
     });
 
-    // ApplicationOptions belongs to Options
     ApplicationOptions.belongsTo(models.Options, {
       foreignKey: "option_id",
       as: "option",

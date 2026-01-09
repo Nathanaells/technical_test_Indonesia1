@@ -8,3 +8,8 @@ export enum RiskStatus {
   MEDIUM = "MEDIUM",
   HIGH = "HIGH",
 }
+
+export interface IJWTPayload {
+  username: string;
+  userId: number;
+}

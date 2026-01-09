@@ -109,10 +109,16 @@ class ApplicationService {
         transaction,
       });
 
-      // 5. Commit transaction
+      // 5. Update application_no BEFORE commit (inside transaction)
+      application.application_no = `APP-${application.id
+        .toString()
+        .padStart(6, "0")}`;
+      await application.save({ transaction });
+
+      // 6. Commit transaction
       await transaction.commit();
 
-      // 6. Fetch the complete application with relations
+      // 7. Fetch the complete application with relations
       const result = await Applications.findByPk(application.id, {
         include: [
           {

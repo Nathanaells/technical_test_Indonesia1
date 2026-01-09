@@ -9,6 +9,7 @@ interface DB {
   GroupItems: any;
   Options: any;
   ApplicationOptions: any;
+  Admin: any;
 }
 
 const db: DB = {} as DB;
@@ -61,6 +62,7 @@ import Groups from "./groups";
 import GroupItems from "./group_items";
 import Options from "./options";
 import ApplicationOptions from "./application_options";
+import Admin from "./admin";
 
 const models = {
   Applications: Applications.initModel(sequelize),
@@ -68,6 +70,7 @@ const models = {
   GroupItems: GroupItems.initModel(sequelize),
   Options: Options.initModel(sequelize),
   ApplicationOptions: ApplicationOptions.initModel(sequelize),
+  Admin: Admin.initModel(sequelize),
 };
 
 Object.values(models).forEach((model: any) => {
@@ -81,6 +84,7 @@ db.Groups = models.Groups;
 db.GroupItems = models.GroupItems;
 db.Options = models.Options;
 db.ApplicationOptions = models.ApplicationOptions;
+db.Admin = models.Admin;
 
 db.sequelize = sequelize;
 db.Sequelize = Sequelize;

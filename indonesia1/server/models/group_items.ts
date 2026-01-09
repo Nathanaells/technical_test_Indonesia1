@@ -1,6 +1,5 @@
 import { Model, DataTypes, Sequelize, Optional, Association } from "sequelize";
 
-// Interface untuk attributes
 export interface GroupItemAttributes {
   id: number;
   group_id: number;
@@ -10,7 +9,6 @@ export interface GroupItemAttributes {
   updatedAt?: Date;
 }
 
-// Interface untuk creation
 export interface GroupItemCreationAttributes
   extends Optional<GroupItemAttributes, "id"> {}
 
@@ -18,17 +16,16 @@ class GroupItems
   extends Model<GroupItemAttributes, GroupItemCreationAttributes>
   implements GroupItemAttributes
 {
-  public id!: number;
-  public group_id!: number;
-  public name!: string;
-  public weight!: number;
+  declare id: number;
+  declare group_id: number;
+  declare name: string;
+  declare weight: number;
 
-  public readonly createdAt!: Date;
-  public readonly updatedAt!: Date;
+  declare readonly createdAt: Date;
+  declare readonly updatedAt: Date;
 
-  // Associations
-  public readonly group?: any;
-  public readonly options?: any[];
+  declare readonly group?: any;
+  declare readonly options?: any[];
 
   public static associations: {
     group: Association<GroupItems, any>;
@@ -44,7 +41,6 @@ class GroupItems
       onUpdate: "CASCADE",
     });
 
-    // GroupItems has many Options
     GroupItems.hasMany(models.Options, {
       foreignKey: "group_item_id",
       as: "options",

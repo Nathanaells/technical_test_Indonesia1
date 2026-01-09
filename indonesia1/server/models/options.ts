@@ -18,17 +18,17 @@ class Options
   extends Model<OptionAttributes, OptionCreationAttributes>
   implements OptionAttributes
 {
-  public id!: number;
-  public group_item_id!: number;
-  public label!: string;
-  public weight!: number;
+  declare id: number;
+  declare group_item_id: number;
+  declare label: string;
+  declare weight: number;
 
-  public readonly createdAt!: Date;
-  public readonly updatedAt!: Date;
+  declare readonly createdAt: Date;
+  declare readonly updatedAt: Date;
 
   // Associations
-  public readonly groupItem?: any;
-  public readonly applicationOptions?: any[];
+  declare readonly groupItem?: any;
+  declare readonly applicationOptions?: any[];
 
   public static associations: {
     groupItem: Association<Options, any>;

@@ -15,15 +15,15 @@ class Groups
   extends Model<GroupAttributes, GroupCreationAttributes>
   implements GroupAttributes
 {
-  public id!: number;
-  public name!: string;
-  public weight!: number;
+  declare id: number;
+  declare name: string;
+  declare weight: number;
 
-  public readonly createdAt!: Date;
-  public readonly updatedAt!: Date;
+  declare readonly createdAt: Date;
+  declare readonly updatedAt: Date;
 
   // Associations
-  public readonly groupItems?: any[];
+  declare readonly groupItems?: any[];
 
   public static associations: {
     groupItems: Association<Groups, any>;
