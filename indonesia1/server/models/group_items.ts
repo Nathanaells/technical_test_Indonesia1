@@ -33,7 +33,6 @@ class GroupItems
   };
 
   static associate(models: any) {
-    // GroupItems belongs to Groups
     GroupItems.belongsTo(models.Groups, {
       foreignKey: "group_id",
       as: "group",

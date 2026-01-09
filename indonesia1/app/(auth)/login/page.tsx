@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import toast from "react-hot-toast";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +16,8 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setLoading(true);
+
+    const loadingToast = toast.loading("Logging in...");
 
     try {
       const response = await fetch("/api/auth/login", {
@@ -31,7 +34,6 @@ export default function LoginPage() {
       const result = await response.json();
 
       if (response.ok && result.success) {
-        // Set cookies manually
         document.cookie = `user_id=${result.data.admin.id}; path=/; max-age=${
           60 * 60 * 24 * 7
         }`;
@@ -39,13 +41,24 @@ export default function LoginPage() {
           result.data.admin.username
         }; path=/; max-age=${60 * 60 * 24 * 7}`;
 
-        // Redirect to home
-        router.push("/home");
-        router.refresh();
+        toast.success("Login successful! Redirecting...", {
+          id: loadingToast,
+        });
+
+        setTimeout(() => {
+          router.push("/home");
+          router.refresh();
+        }, 500);
       } else {
+        toast.error(result.message || "Login failed", {
+          id: loadingToast,
+        });
         setError(result.message || "Login failed");
       }
     } catch (err) {
+      toast.error("Network error. Please try again.", {
+        id: loadingToast,
+      });
       setError("Network error. Please try again.");
     } finally {
       setLoading(false);
@@ -56,10 +69,8 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
       <div className="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">
-            Welcome Back
-          </h1>
-          <p className="text-gray-600">Credit Scoring Application</p>
+          <h1 className="text-3xl font-bold text-black mb-2">Welcome Back</h1>
+          <p className="text-black">Credit Scoring Application</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -72,7 +83,7 @@ export default function LoginPage() {
           <div>
             <label
               htmlFor="username"
-              className="block text-sm font-medium text-gray-700 mb-2"
+              className="block text-sm font-medium text-black mb-2"
             >
               Username
             </label>
@@ -83,7 +94,7 @@ export default function LoginPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-black"
               placeholder="johndoe"
             />
           </div>
@@ -91,7 +102,7 @@ export default function LoginPage() {
           <div>
             <label
               htmlFor="password"
-              className="block text-sm font-medium text-gray-700 mb-2"
+              className="block text-sm font-medium text-black mb-2"
             >
               Password
             </label>
@@ -102,7 +113,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-black"
               placeholder="••••••••"
             />
           </div>
@@ -117,7 +128,7 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-6 text-center">
-          <p className="text-gray-600">
+          <p className="text-black">
             Don't have an account?{" "}
             <Link
               href="/register"

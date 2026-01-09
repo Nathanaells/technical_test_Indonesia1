@@ -1,12 +1,8 @@
 "use client";
 
-import {
-  getApplicationDetailAction,
-  getOptionsAction,
-  updateApplicationAction,
-} from "@/app/actions/applications";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, use } from "react";
+import toast from "react-hot-toast";
 
 type Option = {
   id: number;
@@ -31,13 +27,21 @@ type Group = {
 export default function EditApplicationPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const resolvedParams = use(params);
+  const applicationId = resolvedParams.id;
   const router = useRouter();
   const [groups, setGroups] = useState<Group[]>([]);
-  const [currentStep, setCurrentStep] = useState(0);
-  const [applicationName, setApplicationName] = useState("");
-  const [notes, setNotes] = useState("");
+  const [currentStep, setCurrentStep] = useState(-1);
+
+  const [name, setName] = useState("");
+  const [birthPlace, setBirthPlace] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [gender, setGender] = useState<"LAKI_LAKI" | "PEREMPUAN">("LAKI_LAKI");
+  const [address, setAddress] = useState("");
+  const [postCode, setPostCode] = useState("");
+
   const [selectedOptions, setSelectedOptions] = useState<{
     [key: number]: number;
   }>({});
@@ -47,34 +51,48 @@ export default function EditApplicationPage({
 
   useEffect(() => {
     async function loadData() {
-      const [optionsResult, appResult] = await Promise.all([
-        getOptionsAction(),
-        getApplicationDetailAction(parseInt(params.id)),
-      ]);
+      try {
+        const optionsResponse = await fetch("/api/options");
+        const optionsResult = await optionsResponse.json();
 
-      if (optionsResult.success && optionsResult.data) {
-        setGroups(optionsResult.data.groups);
-      }
-
-      if (appResult.success && appResult.data) {
-        setApplicationName(appResult.data.application_name);
-        setNotes(appResult.data.notes || "");
-
-        // Populate selected options
-        if (appResult.data.selectedOptions) {
-          const options: { [key: number]: number } = {};
-          appResult.data.selectedOptions.forEach((selected: any) => {
-            const groupItemId = selected.option.groupItem.id;
-            options[groupItemId] = selected.option.id;
-          });
-          setSelectedOptions(options);
+        if (optionsResult.success && optionsResult.data) {
+          setGroups(optionsResult.data.groups);
         }
-      }
 
-      setLoading(false);
+        const appResponse = await fetch(`/api/applications/${applicationId}`);
+        const appResult = await appResponse.json();
+
+        if (appResult.success && appResult.data) {
+          const app = appResult.data;
+
+     
+          setName(app.name || "");
+          setBirthPlace(app.birth_place || "");
+          setBirthDate(app.birth_date ? app.birth_date.split("T")[0] : "");
+          setGender(app.gender || "LAKI_LAKI");
+          setAddress(app.address || "");
+          setPostCode(app.post_code || "");
+
+          if (app.applicationOptions) {
+            const options: { [key: number]: number } = {};
+            app.applicationOptions.forEach((appOption: any) => {
+              if (appOption.option && appOption.option.groupItem) {
+                const groupItemId = appOption.option.groupItem.id;
+                options[groupItemId] = appOption.option.id;
+              }
+            });
+            setSelectedOptions(options);
+            console.log("Selected options populated:", options);
+          }
+        }
+      } catch (error) {
+        setError("Failed to load application data");
+      } finally {
+        setLoading(false);
+      }
     }
     loadData();
-  }, [params.id]);
+  }, [applicationId]);
 
   const currentGroup = groups[currentStep];
   const totalSteps = groups.length;
@@ -89,7 +107,13 @@ export default function EditApplicationPage({
 
   function canProceed() {
     if (currentStep === -1) {
-      return applicationName.trim().length > 0;
+      return (
+        name.trim().length > 0 &&
+        birthPlace.trim().length > 0 &&
+        birthDate.length > 0 &&
+        address.trim().length > 0 &&
+        postCode.trim().length > 0
+      );
     }
 
     if (!currentGroup) return false;
@@ -125,19 +149,47 @@ export default function EditApplicationPage({
     setError("");
 
     const optionIds = Object.values(selectedOptions);
+    const loadingToast = toast.loading("Updating application...");
 
-    const result = await updateApplicationAction(parseInt(params.id), {
-      application_name: applicationName,
-      notes: notes,
-      selected_options: optionIds,
-    });
+    try {
+      const response = await fetch(`/api/applications/${applicationId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name,
+          birth_place: birthPlace,
+          birth_date: birthDate,
+          gender,
+          address,
+          post_code: postCode,
+          option_ids: optionIds,
+        }),
+      });
 
-    setSubmitting(false);
+      const result = await response.json();
 
-    if (result.success) {
-      router.push("/home");
-    } else {
-      setError(result.message);
+      if (result.success) {
+        toast.success("Application updated successfully!", {
+          id: loadingToast,
+        });
+        setTimeout(() => {
+          router.push("/home");
+        }, 500);
+      } else {
+        toast.error(result.message || "Failed to update application", {
+          id: loadingToast,
+        });
+        setError(result.message || "Failed to update application");
+      }
+    } catch (error) {
+      toast.error("An error occurred while updating the application", {
+        id: loadingToast,
+      });
+      setError("An error occurred while updating the application");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -149,40 +201,103 @@ export default function EditApplicationPage({
     );
   }
 
-  // Step -1: Application Info
   if (currentStep === -1) {
     return (
       <div className="max-w-3xl mx-auto">
         <div className="bg-white rounded-lg shadow-lg p-8">
-          <h1 className="text-3xl font-bold text-gray-800 mb-6">
-            Edit Application
+          <h1 className="text-3xl font-bold text-black mb-6">
+            Edit Application - Personal Information
           </h1>
 
           <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-black mb-2">
+                  Nama <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                  placeholder="e.g., John Doe"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-black mb-2">
+                  Tempat Lahir <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={birthPlace}
+                  onChange={(e) => setBirthPlace(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                  placeholder="e.g., Jakarta"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-black mb-2">
+                  Tanggal Lahir <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  value={birthDate}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-black mb-2">
+                  Jenis Kelamin <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={gender}
+                  onChange={(e) =>
+                    setGender(e.target.value as "LAKI_LAKI" | "PEREMPUAN")
+                  }
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                  required
+                >
+                  <option value="LAKI_LAKI">Laki-laki</option>
+                  <option value="PEREMPUAN">Perempuan</option>
+                </select>
+              </div>
+            </div>
+
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Application Name <span className="text-red-500">*</span>
+              <label className="block text-sm font-medium text-black mb-2">
+                Alamat <span className="text-red-500">*</span>
               </label>
-              <input
-                type="text"
-                value={applicationName}
-                onChange={(e) => setApplicationName(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="e.g., KPR Rumah Jakarta"
+              <textarea
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                rows={3}
+                placeholder="Alamat lengkap"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Notes (Optional)
+              <label className="block text-sm font-medium text-black mb-2">
+                Kode Pos <span className="text-red-500">*</span>
               </label>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                rows={4}
-                placeholder="Additional notes..."
+              <input
+                type="text"
+                value={postCode}
+                onChange={(e) => setPostCode(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                placeholder="e.g., 12345"
+                maxLength={5}
+                required
               />
             </div>
           </div>
@@ -190,7 +305,7 @@ export default function EditApplicationPage({
           <div className="flex justify-between mt-8">
             <button
               onClick={() => router.back()}
-              className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition"
+              className="px-6 py-3 border border-gray-300 rounded-lg text-black hover:bg-gray-50 transition"
             >
               Cancel
             </button>
@@ -214,10 +329,10 @@ export default function EditApplicationPage({
         {/* Progress Bar */}
         <div className="mb-8">
           <div className="flex justify-between items-center mb-2">
-            <h2 className="text-2xl font-bold text-gray-800">
+            <h2 className="text-2xl font-bold text-black">
               {currentGroup?.name}
             </h2>
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-black">
               Step {currentStep + 1} of {totalSteps}
             </span>
           </div>
@@ -227,7 +342,7 @@ export default function EditApplicationPage({
               style={{ width: `${((currentStep + 1) / totalSteps) * 100}%` }}
             />
           </div>
-          <p className="text-sm text-gray-500 mt-2">
+          <p className="text-sm text-black mt-2">
             Weight: {currentGroup?.weight}%
           </p>
         </div>
@@ -245,11 +360,8 @@ export default function EditApplicationPage({
               key={item.id}
               className="border-b border-gray-200 pb-6 last:border-b-0"
             >
-              <h3 className="text-lg font-semibold text-gray-800 mb-1">
+              <h3 className="text-lg font-semibold text-black mb-1">
                 {item.name}
-                <span className="text-sm text-gray-500 font-normal ml-2">
-                  (Weight: {item.weight}%)
-                </span>
               </h3>
               <div className="space-y-2 mt-4">
                 {item.options.map((option) => (
@@ -270,11 +382,8 @@ export default function EditApplicationPage({
                       className="mt-1 mr-3"
                     />
                     <div className="flex-1">
-                      <div className="font-medium text-gray-800">
+                      <div className="font-medium text-black">
                         {option.label}
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        Score Weight: {option.weight}
                       </div>
                     </div>
                   </label>
@@ -288,7 +397,7 @@ export default function EditApplicationPage({
         <div className="flex justify-between mt-8 pt-6 border-t border-gray-200">
           <button
             onClick={handleBack}
-            className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition"
+            className="px-6 py-3 border border-gray-300 rounded-lg text-black hover:bg-gray-50 transition"
           >
             Back
           </button>

@@ -39,8 +39,6 @@ export async function POST(req: NextRequest) {
       userId: admin.id,
     });
 
-    console.log("Generated access_token:", access_token);
-
     return NextResponse.json({
       success: true,
       message: "Login successful",
@@ -53,7 +51,6 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (error: unknown) {
-    console.log(error);
     const { message, status } = customError(error);
     return NextResponse.json({ message }, { status });
   }

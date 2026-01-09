@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 
 interface Application {
   id: number;
@@ -37,16 +38,58 @@ export default function HomePage() {
         setApplications(result.data || []);
       }
     } catch (error) {
-      console.error("Error fetching applications:", error);
+      setApplications([]);
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (id: number, name: string) => {
-    if (!confirm(`Are you sure you want to delete application "${name}"?`)) {
-      return;
-    }
+    const confirmed = await new Promise<boolean>((resolve) => {
+      toast(
+        (t) => (
+          <div className="flex flex-col gap-3">
+            <p className="font-medium text-gray-900">Delete Application?</p>
+            <p className="text-sm text-gray-600">
+              Are you sure you want to delete &quot;{name}&quot;? This action
+              cannot be undone.
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  resolve(false);
+                }}
+                className="px-3 py-1.5 text-sm bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  resolve(true);
+                }}
+                className="px-3 py-1.5 text-sm bg-red-600 text-white rounded hover:bg-red-700"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        ),
+        {
+          duration: Infinity,
+          style: {
+            background: "#fff",
+            color: "#000",
+            maxWidth: "400px",
+          },
+        }
+      );
+    });
+
+    if (!confirmed) return;
+
+    const loadingToast = toast.loading("Deleting application...");
 
     try {
       const response = await fetch(`/api/applications/${id}`, {
@@ -56,14 +99,19 @@ export default function HomePage() {
       const result = await response.json();
 
       if (result.success) {
-        alert("Application deleted successfully");
-        fetchApplications(); // Refresh list
+        toast.success("Application deleted successfully", {
+          id: loadingToast,
+        });
+        fetchApplications();
       } else {
-        alert(result.message || "Failed to delete application");
+        toast.error(result.message || "Failed to delete application", {
+          id: loadingToast,
+        });
       }
     } catch (error) {
-      console.error("Error deleting application:", error);
-      alert("An error occurred while deleting the application");
+      toast.error("An error occurred while deleting the application", {
+        id: loadingToast,
+      });
     }
   };
 

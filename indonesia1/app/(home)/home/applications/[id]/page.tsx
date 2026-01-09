@@ -1,19 +1,89 @@
-import { getApplicationDetailAction } from "@/app/actions/applications";
-import Link from "next/link";
-import { notFound } from "next/navigation";
+"use client";
 
-export default async function ApplicationDetailPage({
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+export default function ApplicationDetailPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  const result = await getApplicationDetailAction(parseInt(params.id));
+  const router = useRouter();
+  const [app, setApp] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  if (!result.success || !result.data) {
-    notFound();
+  useEffect(() => {
+    async function loadApplication() {
+      try {
+        const resolvedParams = await params;
+        const applicationId = resolvedParams.id;
+
+        const response = await fetch(`/api/applications/${applicationId}`);
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          setError(errorData.message || "Failed to load application");
+          setLoading(false);
+          return;
+        }
+
+        const result = await response.json();
+
+        if (!result.success || !result.data) {
+          setError("Application not found");
+          setLoading(false);
+          return;
+        }
+
+        setApp(result.data);
+      } catch (err) {
+        setError("Failed to load application");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadApplication();
+  }, [params]);
+
+  // Show loading state
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-black">Loading application...</p>
+        </div>
+      </div>
+    );
   }
 
-  const app = result.data;
+  // Show error state
+  if (error) {
+    return (
+      <div className="max-w-5xl mx-auto mt-10">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+          <h2 className="text-xl font-bold text-red-800 mb-2">Error</h2>
+          <p className="text-red-700">{error}</p>
+          <div className="mt-4 flex gap-3">
+            <Link
+              href="/home"
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+            >
+              Back to Home
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // If no app data, return null
+  if (!app) {
+    return null;
+  }
 
   const getRiskStatusColor = (status: string | null) => {
     if (!status) return "bg-gray-100 text-gray-800";
@@ -36,54 +106,85 @@ export default async function ApplicationDetailPage({
     return "text-green-600";
   };
 
-  // Group selected options by group
   const groupedOptions: { [key: string]: any[] } = {};
-  if (app.selectedOptions) {
-    app.selectedOptions.forEach((selected: any) => {
-      const groupName = selected.option.groupItem.group.name;
+  if (app.applicationOptions) {
+    app.applicationOptions.forEach((appOption: any) => {
+      const groupName = appOption.option.groupItem.group.name;
       if (!groupedOptions[groupName]) {
         groupedOptions[groupName] = [];
       }
-      groupedOptions[groupName].push(selected);
+      groupedOptions[groupName].push(appOption);
     });
   }
 
   return (
     <div className="max-w-5xl mx-auto">
       <div className="mb-6 flex justify-between items-center">
-        <h1 className="text-3xl font-bold text-gray-800">Application Detail</h1>
+        <h1 className="text-3xl font-bold text-black">Application Detail</h1>
         <Link
           href="/home"
-          className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition"
+          className="px-4 py-2 border border-gray-300 rounded-lg text-black hover:bg-gray-50 transition"
         >
           ← Back to List
         </Link>
       </div>
 
-      {/* Application Info Card */}
       <div className="bg-white rounded-lg shadow-lg p-8 mb-6">
-        <div className="grid grid-cols-2 gap-6 mb-6">
+        <h2 className="text-2xl font-bold text-black mb-6">
+          Personal Information
+        </h2>
+        <div className="grid grid-cols-2 gap-6">
           <div>
             <label className="text-sm font-medium text-gray-500">
               Application No
             </label>
-            <p className="text-lg font-semibold text-gray-800">
-              {app.application_no}
+            <p className="text-lg font-semibold text-black">
+              {app.application_no || "N/A"}
+            </p>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-500">Name</label>
+            <p className="text-lg font-semibold text-black">{app.name}</p>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-500">
+              Birth Place
+            </label>
+            <p className="text-lg text-black">{app.birth_place}</p>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-500">
+              Birth Date
+            </label>
+            <p className="text-lg text-black">
+              {new Date(app.birth_date).toLocaleDateString("id-ID", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}
+            </p>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-500">Gender</label>
+            <p className="text-lg text-black">
+              {app.gender === "LAKI_LAKI" ? "Laki-laki" : "Perempuan"}
             </p>
           </div>
           <div>
             <label className="text-sm font-medium text-gray-500">
-              Application Name
+              Post Code
             </label>
-            <p className="text-lg font-semibold text-gray-800">
-              {app.application_name}
-            </p>
+            <p className="text-lg text-black">{app.post_code}</p>
+          </div>
+          <div className="col-span-2">
+            <label className="text-sm font-medium text-gray-500">Address</label>
+            <p className="text-lg text-black">{app.address}</p>
           </div>
           <div>
             <label className="text-sm font-medium text-gray-500">
               Created At
             </label>
-            <p className="text-lg text-gray-800">
+            <p className="text-lg text-black">
               {new Date(app.createdAt).toLocaleDateString("id-ID", {
                 year: "numeric",
                 month: "long",
@@ -97,7 +198,7 @@ export default async function ApplicationDetailPage({
             <label className="text-sm font-medium text-gray-500">
               Last Updated
             </label>
-            <p className="text-lg text-gray-800">
+            <p className="text-lg text-black">
               {new Date(app.updatedAt).toLocaleDateString("id-ID", {
                 year: "numeric",
                 month: "long",
@@ -109,23 +210,19 @@ export default async function ApplicationDetailPage({
           </div>
         </div>
 
-        {app.notes && (
-          <div className="mb-6">
-            <label className="text-sm font-medium text-gray-500">Notes</label>
-            <p className="text-gray-800 mt-1">{app.notes}</p>
-          </div>
-        )}
-
-        {/* Score Card */}
         <div className="border-t pt-6 mt-6">
           <div className="grid grid-cols-2 gap-6">
             <div className="text-center p-6 bg-gray-50 rounded-lg">
               <label className="text-sm font-medium text-gray-500 block mb-2">
                 Credit Score
               </label>
-              {app.score !== null ? (
-                <p className={`text-5xl font-bold ${getScoreColor(app.score)}`}>
-                  {app.score.toFixed(2)}
+              {app.total_score !== null ? (
+                <p
+                  className={`text-5xl font-bold ${getScoreColor(
+                    app.total_score
+                  )}`}
+                >
+                  {app.total_score.toFixed(2)}
                 </p>
               ) : (
                 <p className="text-3xl text-gray-400">Not Calculated</p>
@@ -150,14 +247,13 @@ export default async function ApplicationDetailPage({
           </div>
         </div>
 
-        {/* Risk Explanation */}
-        {app.score !== null && (
+        {app.total_score !== null && (
           <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-sm text-blue-800">
               <strong>Risk Assessment:</strong>{" "}
-              {app.score < 55
+              {app.total_score < 55
                 ? "High Risk - Score below 55 indicates significant credit risk."
-                : app.score <= 70
+                : app.total_score <= 70
                 ? "Medium Risk - Score between 55-70 indicates moderate credit risk."
                 : "Low Risk - Score above 70 indicates low credit risk."}
             </p>
@@ -174,10 +270,9 @@ export default async function ApplicationDetailPage({
         </div>
       </div>
 
-      {/* Selected Options by Group */}
-      {app.selectedOptions && app.selectedOptions.length > 0 && (
+      {app.applicationOptions && app.applicationOptions.length > 0 && (
         <div className="bg-white rounded-lg shadow-lg p-8">
-          <h2 className="text-2xl font-bold text-gray-800 mb-6">
+          <h2 className="text-2xl font-bold text-black mb-6">
             Selected Options
           </h2>
 
@@ -193,23 +288,17 @@ export default async function ApplicationDetailPage({
                     {groupName}
                   </h3>
                   <div className="space-y-3">
-                    {groupedOptions[groupName].map((selected: any) => (
+                    {groupedOptions[groupName].map((appOption: any) => (
                       <div
-                        key={selected.id}
+                        key={appOption.id}
                         className="flex justify-between items-start bg-gray-50 p-4 rounded-lg"
                       >
                         <div className="flex-1">
-                          <p className="font-medium text-gray-800">
-                            {selected.option.groupItem.name}
+                          <p className="font-medium text-black">
+                            {appOption.option.groupItem.name}
                           </p>
-                          <p className="text-gray-700 mt-1">
-                            {selected.option.label}
-                          </p>
-                        </div>
-                        <div className="text-right ml-4">
-                          <p className="text-sm text-gray-500">Option Weight</p>
-                          <p className="text-lg font-semibold text-blue-600">
-                            {selected.option.weight}
+                          <p className="text-black mt-1">
+                            {appOption.option.label}
                           </p>
                         </div>
                       </div>

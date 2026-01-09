@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import ApplicationService from "@/server/services/applicationService";
+import customError from "@/server/errorHandler/customError";
+import {
+  BadRequest,
+  UnauthorizedError,
+} from "@/server/errorHandler/classError";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
-    // Validate required personal information fields
     if (
       !body.name ||
       !body.birth_place ||
@@ -14,28 +18,16 @@ export async function POST(req: NextRequest) {
       !body.address ||
       !body.post_code
     ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            "Personal information fields are required (name, birth_place, birth_date, gender, address, post_code)",
-        },
-        { status: 400 }
+      throw new BadRequest(
+        "Personal information fields are required (name, birth_place, birth_date, gender, address, post_code)"
       );
     }
 
-    // Get user_id from cookies
     const cookies = req.cookies;
     const user_id = cookies.get("user_id")?.value;
 
     if (!user_id) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "User not authenticated",
-        },
-        { status: 401 }
-      );
+      throw new UnauthorizedError("User not authenticated");
     }
 
     const result = await ApplicationService.createApplication({
@@ -60,12 +52,13 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (error: any) {
+    const errorResponse = customError(error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Internal server error",
+        message: errorResponse.message,
       },
-      { status: 500 }
+      { status: errorResponse.status }
     );
   }
 }
@@ -83,13 +76,13 @@ export async function GET(req: NextRequest) {
       ...result,
     });
   } catch (error: any) {
-    console.error("Error getting applications:", error);
+    const errorResponse = customError(error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Internal server error",
+        message: errorResponse.message,
       },
-      { status: 500 }
+      { status: errorResponse.status }
     );
   }
 }

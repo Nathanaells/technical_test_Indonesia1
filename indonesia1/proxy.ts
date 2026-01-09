@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import customError from "./server/errorHandler/customError";
+import { UnauthorizedError } from "./server/errorHandler/classError";
 
 export async function proxy(req: NextRequest) {
   try {
@@ -31,10 +33,7 @@ export async function proxy(req: NextRequest) {
         const userId = cookieStore.get("user_id");
 
         if (!userId) {
-          return NextResponse.json(
-            { success: false, message: "Unauthorized - Please login" },
-            { status: 401 }
-          );
+          throw new UnauthorizedError("Unauthorized - Please login");
         }
 
         const newHeaders = new Headers(req.headers);
@@ -50,13 +49,13 @@ export async function proxy(req: NextRequest) {
 
     return NextResponse.next();
   } catch (error: unknown) {
+    const errorResponse = customError(error);
     return NextResponse.json(
       {
         success: false,
-        message:
-          error instanceof Error ? error.message : "Internal Server Error",
+        message: errorResponse.message,
       },
-      { status: 500 }
+      { status: errorResponse.status }
     );
   }
 }

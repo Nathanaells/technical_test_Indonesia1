@@ -1,6 +1,5 @@
 import { Model, DataTypes, Sequelize, Optional } from "sequelize";
 
-
 export interface AdminAttributes {
   id: number;
   username: string;
@@ -8,7 +7,6 @@ export interface AdminAttributes {
   createdAt?: Date;
   updatedAt?: Date;
 }
-
 
 export interface AdminCreationAttributes
   extends Optional<AdminAttributes, "id"> {}
@@ -24,10 +22,7 @@ class Admin
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 
-  //if Needed
-  static associate(models: any) {
-
-  }
+  static associate(models: any) {}
 
   static initModel(sequelize: Sequelize): typeof Admin {
     Admin.init(

@@ -1,6 +1,7 @@
 import db from "../models/index";
 import { Transaction } from "sequelize";
 import { RiskStatus } from "../types/type";
+import { NotFoundError, BadRequest } from "../errorHandler/classError";
 
 const { Applications, ApplicationOptions, Options, GroupItems, Groups } = db;
 
@@ -16,9 +17,13 @@ interface CreateApplicationPayload {
 }
 
 interface UpdateApplicationPayload {
-  application_name: string;
-  notes?: string;
-  selected_options: number[];
+  name: string;
+  birth_place: string;
+  birth_date: string;
+  gender: "LAKI_LAKI" | "PEREMPUAN";
+  address: string;
+  post_code: string;
+  option_ids: number[];
 }
 
 interface CalculatedScore {
@@ -47,7 +52,7 @@ class ApplicationService {
     });
 
     if (options.length === 0) {
-      throw new Error("No valid options found");
+      throw new BadRequest("No valid options found");
     }
 
     const groupedScores: {
@@ -62,10 +67,8 @@ class ApplicationService {
 
       if (!groupId) continue;
 
-      // Step 1: Hitung Item Score = (Bobot Item × Bobot Group Item) / 100
       const itemScore = (optionWeight * groupItemWeight) / 100;
 
-      // Step 2: Kumpulkan per group
       if (!groupedScores[groupId]) {
         groupedScores[groupId] = {
           subtotal: 0,
@@ -76,7 +79,6 @@ class ApplicationService {
       groupedScores[groupId].subtotal += itemScore;
     }
 
-    // Step 3: Kalikan dengan bobot group dan jumlahkan semua
     let total_score = 0;
     for (const groupId in groupedScores) {
       const { subtotal, weight } = groupedScores[groupId];
@@ -107,10 +109,8 @@ class ApplicationService {
       const year = now.getFullYear();
       const month = String(now.getMonth() + 1).padStart(2, "0");
       const day = String(now.getDate()).padStart(2, "0");
-      const hours = String(now.getHours()).padStart(2, "0");
-      const minutes = String(now.getMinutes()).padStart(2, "0");
-      const seconds = String(now.getSeconds()).padStart(2, "0");
-      const application_no = `APP-${year}${month}${day}-${hours}${minutes}${seconds}`;
+
+      const application_no = `APP-${year}${month}${day}`;
 
       let total_score = null;
       let risk_status = null;
@@ -121,7 +121,6 @@ class ApplicationService {
         risk_status = calculated.risk_status;
       }
 
-      // Create application
       const application = await Applications.create({
         user_id: payload.user_id,
         application_no: application_no,
@@ -135,7 +134,6 @@ class ApplicationService {
         risk_status: risk_status,
       });
 
-      // Create application options if provided
       if (payload.option_ids && payload.option_ids.length > 0) {
         const applicationOptionsData = payload.option_ids.map(
           (option_id: number) => ({
@@ -147,7 +145,6 @@ class ApplicationService {
         await ApplicationOptions.bulkCreate(applicationOptionsData);
       }
 
-      // Fetch complete application data with relations
       const result = await Applications.findByPk(application.id, {
         include: [
           {
@@ -190,20 +187,25 @@ class ApplicationService {
     try {
       const application = await Applications.findByPk(applicationId);
       if (!application) {
-        throw new Error("Application not found");
+        await transaction.rollback();
+        throw new NotFoundError("Application not found");
       }
 
-      const updateData: any = {};
-      if (payload.application_name)
-        updateData.application_name = payload.application_name;
-      if (payload.notes !== undefined) updateData.notes = payload.notes;
+      const updateData: any = {
+        name: payload.name,
+        birth_place: payload.birth_place,
+        birth_date: payload.birth_date,
+        gender: payload.gender,
+        address: payload.address,
+        post_code: payload.post_code,
+      };
 
-      if (payload.selected_options && payload.selected_options.length > 0) {
+      if (payload.option_ids && payload.option_ids.length > 0) {
         const { total_score, risk_status } = await this.calculateScore(
-          payload.selected_options
+          payload.option_ids
         );
 
-        updateData.score = total_score;
+        updateData.total_score = total_score;
         updateData.risk_status = risk_status;
 
         await ApplicationOptions.destroy({
@@ -211,7 +213,7 @@ class ApplicationService {
           transaction,
         });
 
-        const applicationOptionsData = payload.selected_options.map(
+        const applicationOptionsData = payload.option_ids.map(
           (option_id: number) => ({
             application_id: applicationId,
             option_id: option_id,
@@ -289,7 +291,7 @@ class ApplicationService {
     });
 
     if (!application) {
-      throw new Error("Application not found");
+      throw new NotFoundError("Application not found");
     }
 
     return application;
@@ -336,7 +338,7 @@ class ApplicationService {
     try {
       const application = await Applications.findByPk(applicationId);
       if (!application) {
-        throw new Error("Application not found");
+        throw new NotFoundError("Application not found");
       }
 
       await application.destroy({ transaction });

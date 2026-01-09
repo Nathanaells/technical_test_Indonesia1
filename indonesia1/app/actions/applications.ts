@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getBaseUrl } from "@/lib/utils";
 
 export async function createApplicationAction(data: {
   application_name: string;
@@ -17,23 +18,18 @@ export async function createApplicationAction(data: {
   }
 
   try {
-    const response = await fetch(
-      `${
-        process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
-      }/api/applications`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          user_id: parseInt(userId.value),
-          application_name: data.application_name,
-          notes: data.notes,
-          selected_options: data.selected_options,
-        }),
-      }
-    );
+    const response = await fetch(`${getBaseUrl()}/api/applications`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        user_id: parseInt(userId.value),
+        application_name: data.application_name,
+        notes: data.notes,
+        selected_options: data.selected_options,
+      }),
+    });
 
     const result = await response.json();
 
@@ -71,22 +67,17 @@ export async function updateApplicationAction(
   }
 
   try {
-    const response = await fetch(
-      `${
-        process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
-      }/api/applications/${id}`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          application_name: data.application_name,
-          notes: data.notes,
-          selected_options: data.selected_options,
-        }),
-      }
-    );
+    const response = await fetch(`${getBaseUrl()}/api/applications/${id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        application_name: data.application_name,
+        notes: data.notes,
+        selected_options: data.selected_options,
+      }),
+    });
 
     const result = await response.json();
 
@@ -118,14 +109,9 @@ export async function deleteApplicationAction(id: number) {
   }
 
   try {
-    const response = await fetch(
-      `${
-        process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
-      }/api/applications/${id}`,
-      {
-        method: "DELETE",
-      }
-    );
+    const response = await fetch(`${getBaseUrl()}/api/applications/${id}`, {
+      method: "DELETE",
+    });
 
     const result = await response.json();
 
@@ -147,23 +133,18 @@ export async function deleteApplicationAction(id: number) {
   }
 }
 
-export async function getApplicationsAction() {
+export async function getAllApplicationsAction() {
   const cookieStore = await cookies();
   const userId = cookieStore.get("user_id");
 
   if (!userId) {
-    redirect("/login");
+    return { success: false, data: [] };
   }
 
   try {
-    const response = await fetch(
-      `${
-        process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
-      }/api/applications`,
-      {
-        cache: "no-store",
-      }
-    );
+    const response = await fetch(`${getBaseUrl()}/api/applications`, {
+      cache: "no-store",
+    });
 
     const result = await response.json();
 
@@ -186,14 +167,9 @@ export async function getApplicationDetailAction(id: number) {
   }
 
   try {
-    const response = await fetch(
-      `${
-        process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
-      }/api/applications/${id}`,
-      {
-        cache: "no-store",
-      }
-    );
+    const response = await fetch(`${getBaseUrl()}/api/applications/${id}`, {
+      cache: "no-store",
+    });
 
     const result = await response.json();
 
@@ -209,14 +185,9 @@ export async function getApplicationDetailAction(id: number) {
 
 export async function getOptionsAction() {
   try {
-    const response = await fetch(
-      `${
-        process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
-      }/api/options`,
-      {
-        cache: "force-cache",
-      }
-    );
+    const response = await fetch(`${getBaseUrl()}/api/options`, {
+      cache: "force-cache",
+    });
 
     const result = await response.json();
 
