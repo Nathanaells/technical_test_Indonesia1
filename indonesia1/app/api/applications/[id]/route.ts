@@ -6,86 +6,83 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const result = await ApplicationService.getApplicationById(
-      Number(params.id)
-    );
+    const id = parseInt(params.id);
+    const result = await ApplicationService.getApplicationById(id);
 
     return NextResponse.json({
       success: true,
       data: result,
     });
   } catch (error: any) {
-    console.error("Error getting application:", error);
-    const statusCode = error.message === "Application not found" ? 404 : 500;
     return NextResponse.json(
       {
         success: false,
         message: error.message || "Internal server error",
       },
-      { status: statusCode }
+      { status: error.message === "Application not found" ? 404 : 500 }
     );
   }
 }
+
 export async function PUT(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
+    const id = parseInt(params.id);
     const body = await req.json();
 
-    const updateData: any = {};
-    if (body.name) updateData.name = body.name;
-    if (body.birth_place) updateData.birth_place = body.birth_place;
-    if (body.birth_date) updateData.birth_date = new Date(body.birth_date);
-    if (body.gender) updateData.gender = body.gender;
-    if (body.address) updateData.address = body.address;
-    if (body.post_code) updateData.post_code = body.post_code;
-    if (body.option_ids) updateData.option_ids = body.option_ids;
+    if (!body.application_name) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "application_name is required",
+        },
+        { status: 400 }
+      );
+    }
 
-    const result = await ApplicationService.updateApplication(
-      Number(params.id),
-      updateData
-    );
+    const result = await ApplicationService.updateApplication(id, {
+      application_name: body.application_name,
+      notes: body.notes,
+      selected_options: body.selected_options || [],
+    });
 
     return NextResponse.json({
       success: true,
-      message: "Application updated successfully",
+      message: "Application updated successfully with recalculated score",
       data: result,
     });
   } catch (error: any) {
-    console.error("Error updating application:", error);
-    const statusCode = error.message === "Application not found" ? 404 : 500;
     return NextResponse.json(
       {
         success: false,
         message: error.message || "Internal server error",
       },
-      { status: statusCode }
+      { status: error.message === "Application not found" ? 404 : 500 }
     );
   }
 }
-
 
 export async function DELETE(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    await ApplicationService.deleteApplication(Number(params.id));
+    const id = parseInt(params.id);
+    await ApplicationService.deleteApplication(id);
 
     return NextResponse.json({
       success: true,
       message: "Application deleted successfully",
     });
   } catch (error: any) {
-    console.error("Error deleting application:", error);
-    const statusCode = error.message === "Application not found" ? 404 : 500;
     return NextResponse.json(
       {
         success: false,
         message: error.message || "Internal server error",
       },
-      { status: statusCode }
+      { status: error.message === "Application not found" ? 404 : 500 }
     );
   }
 }

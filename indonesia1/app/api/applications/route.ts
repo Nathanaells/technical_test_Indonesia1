@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import ApplicationService from "@/server/services/applicationService";
-import { Gender } from "@/server/types/type";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
+    // Validate required personal information fields
     if (
       !body.name ||
       !body.birth_place ||
@@ -18,57 +18,43 @@ export async function POST(req: NextRequest) {
         {
           success: false,
           message:
-            "All fields are required (name, birth_place, birth_date, gender, address, post_code)",
+            "Personal information fields are required (name, birth_place, birth_date, gender, address, post_code)",
         },
         { status: 400 }
       );
     }
 
-    if (!body.option_ids || !Array.isArray(body.option_ids)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "option_ids must be an array of option IDs",
-        },
-        { status: 400 }
-      );
-    }
+    // Get user_id from cookies
+    const cookies = req.cookies;
+    const user_id = cookies.get("user_id")?.value;
 
-    if (body.option_ids.length === 0) {
+    if (!user_id) {
       return NextResponse.json(
         {
           success: false,
-          message: "At least one option must be selected",
+          message: "User not authenticated",
         },
-        { status: 400 }
-      );
-    }
-
-    // Validate gender enum
-    if (!Object.values(Gender).includes(body.gender)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: `Gender must be one of: ${Object.values(Gender).join(", ")}`,
-        },
-        { status: 400 }
+        { status: 401 }
       );
     }
 
     const result = await ApplicationService.createApplication({
+      user_id: parseInt(user_id),
       name: body.name,
       birth_place: body.birth_place,
-      birth_date: new Date(body.birth_date),
-      gender: body.gender as Gender,
+      birth_date: body.birth_date,
+      gender: body.gender,
       address: body.address,
-      post_code: String(body.post_code), // Ensure string
-      option_ids: body.option_ids,
+      post_code: body.post_code,
+      option_ids: body.option_ids || [],
     });
 
     return NextResponse.json(
       {
         success: true,
-        message: "Application created successfully",
+        message: result.total_score
+          ? "Application created successfully with score calculated"
+          : "Application created successfully",
         data: result,
       },
       { status: 201 }
@@ -88,7 +74,7 @@ export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
     const page = Number(searchParams.get("page")) || 1;
-    const limit = Number(searchParams.get("limit")) || 10;
+    const limit = Number(searchParams.get("limit")) || 100;
 
     const result = await ApplicationService.getAllApplications(page, limit);
 

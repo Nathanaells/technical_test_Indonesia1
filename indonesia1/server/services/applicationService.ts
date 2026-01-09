@@ -1,17 +1,24 @@
 import db from "../models/index";
 import { Transaction } from "sequelize";
-import { Gender, RiskStatus } from "../types/type";
+import { RiskStatus } from "../types/type";
 
 const { Applications, ApplicationOptions, Options, GroupItems, Groups } = db;
 
 interface CreateApplicationPayload {
+  user_id: number;
   name: string;
   birth_place: string;
-  birth_date: Date;
-  gender: Gender;
+  birth_date: string;
+  gender: "LAKI_LAKI" | "PEREMPUAN";
   address: string;
   post_code: string;
   option_ids: number[];
+}
+
+interface UpdateApplicationPayload {
+  application_name: string;
+  notes?: string;
+  selected_options: number[];
 }
 
 interface CalculatedScore {
@@ -43,29 +50,51 @@ class ApplicationService {
       throw new Error("No valid options found");
     }
 
-    let total_score = 0;
+    const groupedScores: {
+      [groupId: number]: { subtotal: number; weight: number };
+    } = {};
 
     for (const option of options) {
       const optionWeight = option.weight || 0;
       const groupItemWeight = option.groupItem?.weight || 0;
+      const groupId = option.groupItem?.group?.id;
       const groupWeight = option.groupItem?.group?.weight || 0;
 
-      const weighted_score =
-        (optionWeight * groupItemWeight * groupWeight) / 100;
-      total_score += weighted_score;
+      if (!groupId) continue;
+
+      // Step 1: Hitung Item Score = (Bobot Item × Bobot Group Item) / 100
+      const itemScore = (optionWeight * groupItemWeight) / 100;
+
+      // Step 2: Kumpulkan per group
+      if (!groupedScores[groupId]) {
+        groupedScores[groupId] = {
+          subtotal: 0,
+          weight: groupWeight,
+        };
+      }
+
+      groupedScores[groupId].subtotal += itemScore;
+    }
+
+    // Step 3: Kalikan dengan bobot group dan jumlahkan semua
+    let total_score = 0;
+    for (const groupId in groupedScores) {
+      const { subtotal, weight } = groupedScores[groupId];
+      const groupScore = subtotal * (weight / 100);
+      total_score += groupScore;
     }
 
     let risk_status: RiskStatus;
-    if (total_score < 30) {
-      risk_status = RiskStatus.LOW;
-    } else if (total_score >= 30 && total_score < 70) {
+    if (total_score < 55) {
+      risk_status = RiskStatus.HIGH;
+    } else if (total_score >= 55 && total_score <= 70) {
       risk_status = RiskStatus.MEDIUM;
     } else {
-      risk_status = RiskStatus.HIGH;
+      risk_status = RiskStatus.LOW;
     }
 
     return {
-      total_score,
+      total_score: Math.round(total_score * 100) / 100,
       risk_status,
     };
   }
@@ -73,47 +102,52 @@ class ApplicationService {
   static async createApplication(
     payload: CreateApplicationPayload
   ): Promise<any> {
-    const transaction: Transaction = await db.sequelize.transaction();
-
     try {
-      if (!payload.option_ids || payload.option_ids.length === 0) {
-        throw new Error("At least one option must be selected");
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, "0");
+      const day = String(now.getDate()).padStart(2, "0");
+      const hours = String(now.getHours()).padStart(2, "0");
+      const minutes = String(now.getMinutes()).padStart(2, "0");
+      const seconds = String(now.getSeconds()).padStart(2, "0");
+      const application_no = `APP-${year}${month}${day}-${hours}${minutes}${seconds}`;
+
+      let total_score = null;
+      let risk_status = null;
+
+      if (payload.option_ids && payload.option_ids.length > 0) {
+        const calculated = await this.calculateScore(payload.option_ids);
+        total_score = calculated.total_score;
+        risk_status = calculated.risk_status;
       }
 
-      const { total_score, risk_status } = await this.calculateScore(
-        payload.option_ids
-      );
-
-      const application = await Applications.create(
-        {
-          name: payload.name,
-          birth_place: payload.birth_place,
-          birth_date: payload.birth_date,
-          gender: payload.gender,
-          address: payload.address,
-          post_code: payload.post_code,
-          total_score,
-          risk_status,
-        },
-        { transaction }
-      );
-
-      const applicationOptionsData = payload.option_ids.map((option_id) => ({
-        application_id: application.id,
-        option_id: option_id,
-      }));
-
-      await ApplicationOptions.bulkCreate(applicationOptionsData, {
-        transaction,
+      // Create application
+      const application = await Applications.create({
+        user_id: payload.user_id,
+        application_no: application_no,
+        name: payload.name,
+        birth_place: payload.birth_place,
+        birth_date: payload.birth_date,
+        gender: payload.gender,
+        address: payload.address,
+        post_code: payload.post_code,
+        total_score: total_score,
+        risk_status: risk_status,
       });
 
-      application.application_no = `APP-${application.id
-        .toString()
-        .padStart(6, "0")}`;
-      await application.save({ transaction });
+      // Create application options if provided
+      if (payload.option_ids && payload.option_ids.length > 0) {
+        const applicationOptionsData = payload.option_ids.map(
+          (option_id: number) => ({
+            application_id: application.id,
+            option_id: option_id,
+          })
+        );
 
-      await transaction.commit();
+        await ApplicationOptions.bulkCreate(applicationOptionsData);
+      }
 
+      // Fetch complete application data with relations
       const result = await Applications.findByPk(application.id, {
         include: [
           {
@@ -143,14 +177,13 @@ class ApplicationService {
 
       return result;
     } catch (error) {
-      await transaction.rollback();
       throw error;
     }
   }
 
   static async updateApplication(
     applicationId: number,
-    payload: Partial<CreateApplicationPayload>
+    payload: UpdateApplicationPayload
   ): Promise<any> {
     const transaction: Transaction = await db.sequelize.transaction();
 
@@ -161,33 +194,29 @@ class ApplicationService {
       }
 
       const updateData: any = {};
-      if (payload.name) updateData.name = payload.name;
-      if (payload.birth_place) updateData.birth_place = payload.birth_place;
-      if (payload.birth_date) updateData.birth_date = payload.birth_date;
-      if (payload.gender) updateData.gender = payload.gender;
-      if (payload.address) updateData.address = payload.address;
-      if (payload.post_code) updateData.post_code = payload.post_code;
+      if (payload.application_name)
+        updateData.application_name = payload.application_name;
+      if (payload.notes !== undefined) updateData.notes = payload.notes;
 
-      // 3. If option_ids provided, recalculate score and update options
-      if (payload.option_ids && payload.option_ids.length > 0) {
+      if (payload.selected_options && payload.selected_options.length > 0) {
         const { total_score, risk_status } = await this.calculateScore(
-          payload.option_ids
+          payload.selected_options
         );
 
-        updateData.total_score = total_score;
+        updateData.score = total_score;
         updateData.risk_status = risk_status;
 
-        // Delete old application_options
         await ApplicationOptions.destroy({
           where: { application_id: applicationId },
           transaction,
         });
 
-        // Create new application_options
-        const applicationOptionsData = payload.option_ids.map((option_id) => ({
-          application_id: applicationId,
-          option_id: option_id,
-        }));
+        const applicationOptionsData = payload.selected_options.map(
+          (option_id: number) => ({
+            application_id: applicationId,
+            option_id: option_id,
+          })
+        );
 
         await ApplicationOptions.bulkCreate(applicationOptionsData, {
           transaction,
