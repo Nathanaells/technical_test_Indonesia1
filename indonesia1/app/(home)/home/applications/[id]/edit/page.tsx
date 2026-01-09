@@ -65,7 +65,15 @@ export default function EditApplicationPage({
         if (appResult.success && appResult.data) {
           const app = appResult.data;
 
-     
+          console.log("Populating form with data:", {
+            name: app.name,
+            birth_place: app.birth_place,
+            birth_date: app.birth_date,
+            gender: app.gender,
+            address: app.address,
+            post_code: app.post_code,
+          });
+
           setName(app.name || "");
           setBirthPlace(app.birth_place || "");
           setBirthDate(app.birth_date ? app.birth_date.split("T")[0] : "");
